@@ -2,6 +2,32 @@
 
 Before is `main` at 8b278f2, after is the `built-in-themes` branch in its default theme, Passbook. Both show the same sample portfolio. Long pages are cut at the bottom.
 
+## Videos: the same tasks in both versions
+
+**Add a transaction, then find it in the ledger** ([MP4](add-transaction.mp4))
+
+![Add a transaction, then find it in the ledger](add-transaction.gif)
+
+**Pause a sync, change a schedule, turn on a plugin and save its settings** ([MP4](settings.mp4))
+
+![Pause a sync, change a schedule, turn on a plugin and save its settings](settings.gif)
+
+**Filter holdings, open one, then switch to open lots** ([MP4](filter-and-open.mp4))
+
+![Filter holdings, open one, then switch to open lots](filter-and-open.gif)
+
+**Leave one edit out of a proposal, then approve it** ([MP4](review-and-approve.mp4))
+
+![Leave one edit out of a proposal, then approve it](review-and-approve.gif)
+
+**Change an alert rule, then snooze an alert** ([MP4](alerts.mp4))
+
+![Change an alert rule, then snooze an alert](alerts.gif)
+
+**Switching themes** ([MP4](tour.mp4))
+
+![Switching themes](tour.gif)
+
 ## Summary
 
 ![Summary, desktop, light, before and after](01-summary-desktop-light.png)
