@@ -8,7 +8,7 @@ Notable, user-readable changes for each Chavanni release, newest first. Each ver
 - **Fixed deposit interest payout:** in **Edit FD details**, set **When bank credits interest**. With **Monthly** or **Quarterly**, **Quality** flags the deposit after 61 or 122 days without a recorded credit, instead of 395, and it's marked estimated and left out of XIRR and TWR until you record one. With **At maturity**, **Quality** stops asking you to record interest before the deposit matures, but the holding stays marked estimated and out of XIRR and TWR. Also returned by MCP, by [shikharvaish28](https://github.com/shikharvaish28) (#622, #627).
 
 ### Changed
-- **Settings → Sync & Backups** no longer puts boxes inside boxes. Schedules are shown in words, one **Run a job now** replaces a button on every row, and a failed job offers **Try again**. Nothing is cut off on a phone any more, and explanations open from the **?** beside each heading. By [Vijay Singh](https://github.com/vijayksingh).
+- **Settings → Sync & Backups** no longer puts boxes inside boxes. Schedules are shown in words, one **Run a job now** replaces a button on every row, and a failed job offers **Try again**. Nothing is cut off on a phone any more, and explanations open from the **?** beside each heading. By [Vijay Singh](https://github.com/vijayksingh) (#640).
 
 ### Fixed
 - **Dismissing a result message:** the ✕ now sits at the message's top right, not under the text in the Lime theme, or on phones in Glaze, Quartz and Sodium, by [shikharvaish28](https://github.com/shikharvaish28) (#624).
