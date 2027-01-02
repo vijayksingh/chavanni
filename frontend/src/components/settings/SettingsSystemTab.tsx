@@ -119,7 +119,7 @@ export const SettingsSystemTab: React.FC<{
               {/* One control for every job, so its button isn't repeated on each row. */}
               <Select
                 label="Run a job now"
-                className="!w-full sm:!w-52"
+                className="st-run !w-full sm:!w-52"
                 value=""
                 placeholder={schedBusyJob ? "Working…" : "Run a job now"}
                 disabled={schedBusyJob !== null || jobs.length === 0}
