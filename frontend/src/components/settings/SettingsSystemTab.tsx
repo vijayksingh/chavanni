@@ -1,8 +1,8 @@
-import { RotateCcw } from "../ui/icons";
+import { ChevronDown, RotateCcw } from "../ui/icons";
 import React, { useState } from "react";
 import type { components } from "../../api/schema";
 import { apiJson } from "../../lib/api";
-import { Button, Card, Field, Input, Select, Switch } from "../ui";
+import { Button, Card, Field, Input, Menu, Switch } from "../ui";
 import { BrokerRecipesCard } from "./BrokerRecipesCard";
 import { DatabaseBackupCard } from "./DatabaseBackupCard";
 import { DiagnosticsCard } from "./DiagnosticsCard";
@@ -117,19 +117,18 @@ export const SettingsSystemTab: React.FC<{
                 {"Scheduled Sync & Backup Jobs"}
               </SettingsHeading>
               {/* One control for every job, so its button isn't repeated on each row. */}
-              <Select
-                label="Run a job now"
-                className="st-run !w-full sm:!w-52"
-                value=""
-                placeholder={schedBusyJob ? "Working…" : "Run a job now"}
-                disabled={schedBusyJob !== null || jobs.length === 0}
-                onValueChange={(name) => {
-                  const job = jobs.find((j) => j.job_name === name);
-                  if (job) runJob(job);
-                }}
-                options={jobs
+              <Menu
+                trigger={
+                  <Button
+                    iconEnd={<ChevronDown />}
+                    disabled={schedBusyJob !== null || jobs.length === 0}
+                  >
+                    {schedBusyJob ? "Working…" : "Run a job now"}
+                  </Button>
+                }
+                items={jobs
                   .filter((job) => !sampleMode || job.job_name === "backup")
-                  .map((job) => ({ value: job.job_name, label: job.label }))}
+                  .map((job) => ({ label: job.label, onSelect: () => runJob(job) }))}
               />
             </div>
             {sampleMode && (

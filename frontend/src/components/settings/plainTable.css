@@ -19,9 +19,6 @@
 .st-table .st-buttons { justify-content: flex-end; }
 .st-table .st-schedule { width: calc(var(--spacing) * 44); }
 
-/* "Run a job now" is what the control does, not a hint, so it isn't pale like a placeholder. */
-.st-run.st-run:not([data-disabled]), .st-run.st-run:not([data-disabled]) [data-placeholder] { color: var(--cv-ink); }
-
 /* A backup's copy buttons show when its row is pointed at or used, and always on a touch screen. */
 .st-table .st-reveal { transition: opacity var(--cv-duration-fast) var(--ease-out); }
 @media (hover: hover) {

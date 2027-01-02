@@ -9,7 +9,14 @@ test("Sync & Backups runs a chosen job, says a schedule in words, and fits a pho
   await signInWithCreateSession(appServer, context);
   await page.goto(`${appServer.url}/#settings?tab=system`);
 
-  await choose(page.getByRole("combobox", { name: "Run a job now" }), "Daily database backup");
+  const jobRuns: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (request.method() === "POST" && /^\/api\/jobs\/[^/]+\/run$/.test(pathname)) jobRuns.push(pathname);
+  });
+  const runJobNow = page.getByRole("button", { name: "Run a job now" });
+  await runJobNow.click();
+  await page.getByRole("menuitem", { name: "Daily database backup" }).click();
   await expect(page.getByText("Completed Daily database backup.")).toBeVisible();
 
   const backup = page.getByRole("row", { name: /Daily database backup/ });
@@ -30,8 +37,13 @@ test("Sync & Backups runs a chosen job, says a schedule in words, and fits a pho
       // The other four load their own styles a moment later.
       if (look !== "passbook") await expect(page.locator("html")).toHaveClass(new RegExp(look));
       await expect(schedule).toBeVisible();
+      // A letter typed on the closed menu must not start the job it begins with.
+      await runJobNow.focus();
+      await expect(runJobNow).toBeFocused();
+      await page.keyboard.press("d");
       await addOverflowFailures(page, `${look} at ${width}px`, failures);
     }
   }
   expect(failures, failures.join("\n")).toEqual([]);
+  expect(jobRuns, "only the job picked from the menu ran").toEqual(["/api/jobs/backup/run"]);
 });
