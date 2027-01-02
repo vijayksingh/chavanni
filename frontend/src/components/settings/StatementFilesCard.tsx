@@ -1,8 +1,10 @@
 import React, { useState } from "react";
 import type { components } from "../../api/schema";
 import { apiJson } from "../../lib/api";
+import { fileSize } from "../../lib/fileSize";
+import { InfoTip } from "../common/InfoTip";
+import { SettingsHeading } from "./SettingsHeading";
 import { Button, Callout, Card, Checkbox, ConfirmDialog } from "../ui";
-import { FileText } from "../ui/icons";
 
 type SettingsSummaryResponse = components["schemas"]["SettingsSummaryResponse"];
 type DeletedFilesResponse = components["schemas"]["DeletedFilesResponse"];
@@ -65,29 +67,26 @@ export const StatementFilesCard: React.FC<StatementFilesCardProps> = ({
 
   return (
     <Card className="p-5 space-y-3 text-base">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold flex items-center gap-1.5">
-          <FileText className="w-4 h-4 text-accent" aria-hidden="true" />
-          <span>Original statements</span>
-        </h2>
-        <p className="text-sm text-ink-muted leading-relaxed">
-          The files you import are saved unencrypted under{" "}
-          <span className="font-mono-code text-ink break-all">
-            {summary?.imports_path || "imports/"}
-          </span>
-          , readable only by your user account. {summary ? count : "—"}{" "}
-          {summary && count === 1 ? "file" : "files"} saved,{" "}
-          {summary ? ((summary.raw_statements_size_bytes ?? 0) / 1024).toFixed(1) : "—"} KB. They stay until you
-          delete them.
-        </p>
+      <SettingsHeading about="The files you import are readable only by your user account. They stay until you delete them.">
+        Original statements
+      </SettingsHeading>
+      <p className="text-sm">
+        {summary ? count : "—"} {summary && count === 1 ? "file" : "files"} saved,{" "}
+        {summary ? fileSize(summary.raw_statements_size_bytes ?? 0) : "— KB"} · saved unencrypted in{" "}
+        <span className="font-mono-code wrap-anywhere">{summary?.imports_path || "imports/"}</span>
+      </p>
+      <div className="flex items-center gap-1.5">
+        <Checkbox
+          checked={keep}
+          disabled={busy || !summary}
+          onCheckedChange={(next) => void changeKeep(next)}
+          label="Keep original statement files after import"
+        />
+        <InfoTip
+          label="Keep original statement files"
+          explanation="Saved files let you re-read an import later, for example after Chavanni learns to read more from it. If you turn this off, keep your own copy: you would have to upload the file again. Files waiting in the Inbox are kept until you approve or reject them; a rejected item can then not be reopened."
+        />
       </div>
-      <Checkbox
-        checked={keep}
-        disabled={busy || !summary}
-        onCheckedChange={(next) => void changeKeep(next)}
-        label={<span className="font-semibold">Keep original statement files after import</span>}
-        description="Saved files let you re-read an import later, for example after Chavanni learns to read more from it. If you turn this off, keep your own copy: you would have to upload the file again. Files waiting in the Inbox are kept until you approve or reject them; a rejected item can then not be reopened."
-      />
       {canDelete && (
         <Button
           variant="danger-quiet"

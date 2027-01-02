@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { components } from "../../api/schema";
 import { apiJson } from "../../lib/api";
-import { todayIst } from "../../lib/istDate";
-import { Badge, Button, Callout, Card, Field, Input } from "../ui";
+import { formatDayMonth, todayIst } from "../../lib/istDate";
+import { Button, Callout, Card, Field, Input } from "../ui";
+import { PlainTable } from "./PlainTable";
+import { SettingsHeading } from "./SettingsHeading";
 
 type FxRatesOverviewResponse = components["schemas"]["FxRatesOverviewResponse"];
 
@@ -104,37 +106,29 @@ export const ExchangeRatesCard: React.FC<{
 
   return (
     <Card className="p-5 space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-semibold">Exchange Rates (USD → INR)</h2>
-          <p className="text-sm text-ink-muted mt-0.5">
-            State Bank of India (SBI) daily Telegraphic Transfer (TT) buying rates via{" "}
-            <span className="font-mono text-xs">sbi-fx-ratekeeper</span>. Missing days use the last
-            published rate up to 7 days back; typed rates override the archive until removed.
-          </p>
-        </div>
-        {data && (
-          <div className="text-xs text-ink-muted text-right">
-            <div>
-              Bundled: {data.bundled_first_date ?? "—"} to {data.bundled_last_date ?? "—"} (
-              {data.bundled_days} days)
-            </div>
-            <div>
-              {data.saved_sbi_days > 0
-                ? `Synced SBI archive: ${data.saved_sbi_days} days (latest ${data.saved_sbi_last_date})`
+      <SettingsHeading
+        about={[
+          "State Bank of India (SBI) daily Telegraphic Transfer (TT) buying rates via sbi-fx-ratekeeper. Missing days use the last published rate up to 7 days back; typed rates override the archive until removed.",
+          data &&
+            `Built in: ${data.bundled_first_date ?? "—"} to ${data.bundled_last_date ?? "—"} (${data.bundled_days} days). ${
+              data.saved_sbi_days > 0
+                ? `Downloaded from SBI: ${data.saved_sbi_days} days (latest ${data.saved_sbi_last_date}).`
                 : data.has_foreign_trades
-                  ? "Using bundled copy until next SBI sync"
-                  : "No foreign-currency trades; automatic download stays idle"}
-            </div>
-          </div>
-        )}
-      </div>
+                  ? "Chavanni uses these until the next SBI sync."
+                  : "You have no foreign-currency trades, so nothing is downloaded."
+            }`,
+        ]
+          .filter(Boolean)
+          .join("\n\n")}
+      >
+        Exchange Rates (USD → INR)
+      </SettingsHeading>
 
       {err && <Callout tone="error">{err}</Callout>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="p-3.5 rounded-box border border-rule bg-surface-raised space-y-3">
-          <div className="text-sm font-semibold">Check rate for a date</div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-10 gap-y-6">
+        <div className="space-y-2.5">
+          <SettingsHeading level={3}>Check rate for a date</SettingsHeading>
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Date">
               <Input
@@ -153,16 +147,9 @@ export const ExchangeRatesCard: React.FC<{
           ) : lookup ? (
             lookup.found ? (
               <div className="space-y-1 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-base font-semibold">
-                    1 USD = ₹{lookup.rate}
-                  </span>
-                  <Badge tone={lookup.source === "manual" ? "accent" : "neutral"}>
-                    {lookup.source_label}
-                  </Badge>
-                </div>
-                <div className="text-xs text-ink-muted">
-                  Rate date used: <span className="font-mono">{lookup.as_of}</span>
+                <div className="text-lg font-medium tabular-nums">1 USD = ₹{lookup.rate}</div>
+                <div className="text-sm text-ink-muted">
+                  {lookup.source_label} · rate of {formatDayMonth(lookup.as_of ?? "")}
                   {lookup.carried_back_days != null && lookup.carried_back_days > 0
                     ? ` (carried back ${lookup.carried_back_days} day${lookup.carried_back_days === 1 ? "" : "s"})`
                     : " (exact date)"}
@@ -184,9 +171,9 @@ export const ExchangeRatesCard: React.FC<{
             ) : (
               <div className="space-y-1.5 text-sm">
                 <div className="font-mono text-base font-semibold text-ink-muted">—</div>
-                <div className="text-xs text-ink-muted">
+                <div className="text-sm text-ink-muted">
                   No SBI rate published within 7 days before {lookup.requested_date}. Enter a rate
-                  for this date on the right.
+                  for this date by hand.
                 </div>
                 <Button
                   size="sm"
@@ -203,9 +190,14 @@ export const ExchangeRatesCard: React.FC<{
         <form
           ref={formRef}
           onSubmit={(e) => void handleSaveManual(e)}
-          className="p-3.5 rounded-box border border-rule bg-surface-raised space-y-3"
+          className="space-y-2.5"
         >
-          <div className="text-sm font-semibold">Enter a rate by hand</div>
+          <SettingsHeading
+            level={3}
+            about="Wins over the SBI archive for that date until removed. Future dates are not allowed."
+          >
+            Enter a rate by hand
+          </SettingsHeading>
           <div className="flex flex-wrap items-end gap-2">
             <Field label="Date">
               <Input
@@ -236,53 +228,47 @@ export const ExchangeRatesCard: React.FC<{
               {saving ? "Saving…" : "Save rate"}
             </Button>
           </div>
-          <p className="text-xs text-ink-muted">
-            Wins over the SBI archive for that date until removed. Future dates are not allowed.
-          </p>
         </form>
       </div>
 
       {(data?.manual_rates?.length ?? 0) > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold">Manual rate overrides</h3>
-          <div className="border border-rule rounded-box overflow-x-auto" tabIndex={0}>
-            <table className="cv-ledger-table text-sm">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Pair</th>
-                  <th className="num">Rate (₹)</th>
-                  <th>Source</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(data?.manual_rates ?? []).map((r) => {
-                  const key = `${r.base}:${r.as_of}`;
-                  return (
-                    <tr key={key}>
-                      <td className="font-mono">{r.as_of}</td>
-                      <td>
-                        {r.base} → {r.quote}
-                      </td>
-                      <td className="num font-mono">{r.rate}</td>
-                      <td>{r.source_label}</td>
-                      <td>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={deletingKey === key}
-                          onClick={() => void handleDeleteManual(r.base, r.as_of)}
-                        >
-                          {deletingKey === key ? "Removing…" : "Remove"}
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <SettingsHeading level={3}>Manual rate overrides</SettingsHeading>
+          <PlainTable className="max-w-xl">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th className="num">Rate</th>
+                <th>
+                  <span className="sr-only">Action</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {(data?.manual_rates ?? []).map((r) => {
+                const key = `${r.base}:${r.as_of}`;
+                return (
+                  <tr key={key}>
+                    <td>{formatDayMonth(r.as_of)}</td>
+                    <td className="num">
+                      ₹<span className="font-semibold">{r.rate}</span>
+                      {r.base !== "USD" && ` per ${r.base}`}
+                    </td>
+                    <td>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={deletingKey === key}
+                        onClick={() => void handleDeleteManual(r.base, r.as_of)}
+                      >
+                        {deletingKey === key ? "Removing…" : "Remove"}
+                      </Button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </PlainTable>
         </div>
       )}
     </Card>

@@ -147,11 +147,12 @@ describe("SettingsPage Sync & Backups tab", () => {
     const job = (job_name: string, label: string, cron: string) => ({
       job_name, label, cron, description: "", enabled: true, timezone: "Asia/Kolkata",
     });
+    // There are no words for these two, so each shows its cron.
     const withNavCron = (cron: string) =>
       makeSummary({
-        scheduled_jobs: [job("sync-nav", "NAVs", cron), job("backup", "Backup", "30 3 * * *")],
+        scheduled_jobs: [job("sync-nav", "NAVs", cron), job("backup", "Backup", "*/15 3 * * *")],
       });
-    const props = makeProps({ initialSubTab: "system", summary: withNavCron("30 23 * * *") });
+    const props = makeProps({ initialSubTab: "system", summary: withNavCron("*/20 23 * * *") });
     const { rerender } = render(<SettingsPage {...props} />);
     // Saving reloads the settings.
     props.onUpdateSchedule = vi.fn(async (_job, _enabled, cron) =>
@@ -165,21 +166,23 @@ describe("SettingsPage Sync & Backups tab", () => {
     };
 
     await type("Cron expression for Backup", "0 5 * * *");
-    await type("AMFI NAV feed (days)", "7");
+    await type("AMFI NAV feed", "7");
     await type("Cron expression for NAVs", "0 22 * * *");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[0]);
+    await user.click(screen.getByRole("button", { name: "Save schedule for NAVs" }));
     await screen.findByText("Saved schedule for NAVs.");
 
     expect(props.onUpdateSchedule).toHaveBeenCalledWith("sync-nav", true, "0 22 * * *");
-    expect(field("Cron expression for NAVs").value).toBe("0 22 * * *");
+    expect(screen.getByRole("combobox", { name: "Schedule for NAVs" }).textContent).toContain(
+      "Daily 22:00"
+    );
     expect(field("Cron expression for Backup").value).toBe("0 5 * * *");
-    expect(field("AMFI NAV feed (days)").value).toBe("7");
-    expect(screen.getAllByRole("button", { name: "Save" })).toHaveLength(1);
+    expect(field("AMFI NAV feed").value).toBe("7");
+    expect(screen.getAllByRole("button", { name: /^Save schedule for/ })).toHaveLength(1);
 
     // After a restore the settings load again from scratch.
     rerender(<SettingsPage {...props} summary={null} />);
     rerender(<SettingsPage {...props} />);
-    expect(field("Cron expression for Backup").value).toBe("30 3 * * *");
-    expect(field("AMFI NAV feed (days)").value).toBe("3");
+    expect(field("Cron expression for Backup").value).toBe("*/15 3 * * *");
+    expect(field("AMFI NAV feed").value).toBe("3");
   });
 });

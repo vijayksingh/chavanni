@@ -2,8 +2,11 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Trash2, Upload } from "../ui/icons";
 import { apiJson } from "../../lib/api";
 import type { BrokerRecipeDto } from "../../lib/inbox";
-import { Badge, Button, Card, ConfirmDialog, Switch } from "../ui";
-import { recipeStatusLabel, recipeStatusTone } from "../../lib/recipeStatus";
+import { Button, Card, ConfirmDialog, Switch } from "../ui";
+import { cx } from "../ui/cx";
+import { PlainTable } from "./PlainTable";
+import { RowName, SettingsHeading } from "./SettingsHeading";
+import { recipeStatusLabel } from "../../lib/recipeStatus";
 
 /** Bundled and user-loaded broker recipes (issue #211). */
 export const BrokerRecipesCard: React.FC<{ onMessage?: (message: string) => void }> = ({
@@ -100,25 +103,26 @@ export const BrokerRecipesCard: React.FC<{ onMessage?: (message: string) => void
 
   return (
     <Card className="p-5 space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-md font-semibold">Broker Recipes</h2>
-          <p className="text-sm text-ink-muted mt-0.5">
-            Exact-column recipes let supported broker CSV and Excel exports import directly in
-            the Inbox. Your own saved column mappings always take priority. User-loaded{" "}
-            <span className="font-mono-code">.toml</span> recipes are marked{" "}
-            <strong>Unverified</strong> — always check the preview carefully.{" "}
-            <a
-              href="https://github.com/shantanugoel/chavanni/blob/main/docs/extending/recipes.md"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline text-accent"
-            >
-              How to build a recipe
-            </a>
-          </p>
-        </div>
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SettingsHeading
+          about={[
+            "Exact-column recipes let supported broker CSV and Excel exports import directly in the Inbox. Your own saved column mappings always take priority. Recipes you load yourself are marked Unverified, so always check the preview carefully.",
+            ...items
+              .filter((recipe) => recipe.download_hint)
+              .map((recipe) => `${recipe.name}: ${recipe.download_hint}`),
+          ].join("\n\n")}
+        >
+          Broker Recipes
+        </SettingsHeading>
+        <div className="flex flex-wrap items-center gap-4">
+          <a
+            href="https://github.com/shantanugoel/chavanni/blob/main/docs/extending/recipes.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-sm text-accent underline underline-offset-4"
+          >
+            How to build a recipe
+          </a>
           <input
             ref={fileInputRef}
             type="file"
@@ -148,83 +152,73 @@ export const BrokerRecipesCard: React.FC<{ onMessage?: (message: string) => void
         </div>
       )}
 
-      <div className="border border-rule rounded-box overflow-x-auto" tabIndex={0}>
-        <table className="cv-ledger-table">
+      {items.length === 0 ? (
+        <p className="text-sm text-ink-muted">
+          {loaded ? "No broker recipes available." : "Loading broker recipes…"}
+        </p>
+      ) : (
+        <PlainTable>
           <thead>
             <tr>
               <th>Recipe</th>
+              <th>Reads</th>
               <th>Status</th>
-              <th>Format</th>
-              <th>Enabled</th>
-              <th>Action</th>
+              <th>
+                <span className="sr-only">Remove</span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {!loaded ? (
-              <tr>
-                <td colSpan={5} className="text-center py-4 text-ink-muted">
-                  Loading broker recipes…
-                </td>
-              </tr>
-            ) : items.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="text-center py-4 text-ink-muted">
-                  No broker recipes available.
-                </td>
-              </tr>
-            ) : (
-              items.map((recipe) => (
-                <tr key={recipe.id}>
-                  <td className="whitespace-normal">
-                    <div className="font-semibold text-base">{recipe.name}</div>
-                    {recipe.download_hint && (
-                      <div className="text-xs text-ink-muted">
-                        {recipe.download_hint}
-                      </div>
-                    )}
-                    <div className="text-xs font-mono-code text-ink-muted mt-0.5">
-                      {recipe.id} · {recipe.source === "bundled" ? "Bundled" : "User-loaded"}
-                    </div>
-                  </td>
-                  <td>
-                    <Badge tone={recipeStatusTone(recipe.status)}>
-                      {recipeStatusLabel(recipe.status)}
-                    </Badge>
-                  </td>
-                  <td className="text-sm">
-                    {recipe.file_kind.toUpperCase()} ·{" "}
-                    {recipe.kind === "mutual_fund" ? "Mutual funds" : "Shares / ETFs"}
-                  </td>
-                  <td>
+            {items.map((recipe) => (
+              <tr key={recipe.id}>
+                <td>
+                  <div className="st-lead flex items-center gap-3">
                     <Switch
                       checked={recipe.enabled}
                       disabled={busyIds.has(recipe.id)}
                       aria-label={`Enable ${recipe.name}`}
                       onCheckedChange={(next) => void toggleRecipe(recipe, next)}
                     />
-                  </td>
-                  <td>
-                    {recipe.source === "user" ? (
-                      <Button
-                        variant="danger-quiet"
-                        size="sm"
-                        icon={<Trash2 />}
-                        disabled={busyIds.has(recipe.id)}
-                        onClick={() => setRemoving(recipe)}
-                        aria-label={`Remove ${recipe.name}`}
-                      >
-                        {busyIds.has(recipe.id) ? "Removing…" : "Remove"}
-                      </Button>
-                    ) : (
-                      <span className="text-xs text-ink-muted">Bundled</span>
-                    )}
-                  </td>
-                </tr>
-              ))
-            )}
+                    <span>
+                      <RowName>{recipe.name}</RowName>
+                      {recipe.source === "user" && (
+                        <span className="ml-2 text-sm text-ink-muted">Loaded by you</span>
+                      )}
+                    </span>
+                  </div>
+                </td>
+                <td className="text-sm whitespace-nowrap">
+                  {recipe.file_kind.toUpperCase()} ·{" "}
+                  {recipe.kind === "mutual_fund" ? "Mutual funds" : "Shares / ETFs"}
+                  <span className="block font-mono-code text-ink-muted wrap-anywhere">{recipe.id}</span>
+                </td>
+                <td
+                  className={cx(
+                    "text-sm",
+                    recipe.status === "unverified" ? "font-semibold text-warning" : "text-ink-muted"
+                  )}
+                >
+                  {recipeStatusLabel(recipe.status)}
+                </td>
+                <td>
+                  {recipe.source === "user" && (
+                    <Button
+                      variant="danger-quiet"
+                      size="sm"
+                      icon={<Trash2 />}
+                      disabled={busyIds.has(recipe.id)}
+                      onClick={() => setRemoving(recipe)}
+                      aria-label={`Remove ${recipe.name}`}
+                    >
+                      {busyIds.has(recipe.id) ? "Removing…" : "Remove"}
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
           </tbody>
-        </table>
-      </div>
+        </PlainTable>
+      )}
       {removing && (
         <ConfirmDialog
           open

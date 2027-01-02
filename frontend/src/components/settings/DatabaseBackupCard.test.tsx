@@ -117,7 +117,7 @@ describe("DatabaseBackupCard", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("shows commands only when the app is not the desktop one", () => {
+  it("shows commands only when the app is not the desktop one", async () => {
     const summaryWithTiers = makeSummary({
       backups: [
         {
@@ -154,7 +154,8 @@ describe("DatabaseBackupCard", () => {
     );
 
     expect(screen.queryByText(/uv run chavanni/i)).toBeNull();
-    expect(screen.getByText(/Click Restore on the entry above/i)).toBeTruthy();
+    fireEvent.focus(screen.getByRole("button", { name: "Explain Before migration" }));
+    expect(await screen.findByText(/Click Restore on this entry to roll back/i)).toBeTruthy();
 
     rerender(
       <DatabaseBackupCard

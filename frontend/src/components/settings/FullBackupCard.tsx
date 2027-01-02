@@ -1,10 +1,12 @@
-import { Download, Lock, ShieldCheck, Upload } from "../ui/icons";
+import { Download, Upload } from "../ui/icons";
 import React, { useRef, useState } from "react";
 import type { components } from "../../api/schema";
 import { apiFetch, dataModeHeaders } from "../../lib/api";
 import { downloadBlob, filenameFromDisposition } from "../../lib/download";
 import { Button, Callout, Card, Field, Input } from "../ui";
+import { More } from "./More";
 import { RestoreConfirmDialog } from "./RestoreConfirmDialog";
+import { SettingsHeading } from "./SettingsHeading";
 
 type SettingsSummaryResponse = components["schemas"]["SettingsSummaryResponse"];
 type RestoreResponse = components["schemas"]["RestoreResponse"];
@@ -147,27 +149,17 @@ export const FullBackupCard: React.FC<FullBackupCardProps> = ({
 
   return (
     <Card className="p-5 space-y-3 text-base">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold flex items-center gap-1.5">
-          <Lock className="w-4 h-4 text-accent" />
-          <span>Complete encrypted backup</span>
-        </h2>
-        <p className="text-sm text-ink-muted leading-relaxed">
-          One passphrase-protected file with a consistent copy of the database made while the app
-          keeps running, the master key, <span className="font-mono-code">config.toml</span>{" "}
-          and the raw statements in{" "}
-          <span className="font-mono-code break-all">
-            {summary?.imports_path || "imports/"}
-          </span>
-          . The passphrase is only used for this download, never stored or logged, and must be at
-          least {MIN_PASSPHRASE} characters. Keep the file and passphrase apart.
-        </p>
-      </div>
-      <form onSubmit={download} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <SettingsHeading
+        about={`One passphrase-protected file with a consistent copy of the database made while the app keeps running, the master key, config.toml and the raw statements in ${summary?.imports_path || "imports/"}.\n\nThe passphrase is only used for this download, never stored or logged. Keep the file and passphrase apart.`}
+      >
+        Complete encrypted backup
+      </SettingsHeading>
+      <form onSubmit={download} className="max-w-3xl grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field label="Passphrase">
           <Input
             type="password"
             value={passphrase}
+            placeholder={`At least ${MIN_PASSPHRASE} characters`}
             autoComplete="new-password"
             onChange={(e) => setPassphrase(e.target.value)}
           />
@@ -184,12 +176,6 @@ export const FullBackupCard: React.FC<FullBackupCardProps> = ({
           <Button type="submit" variant="primary" disabled={busy} icon={<Download />}>
             {busy ? "Encrypting…" : "Download encrypted full backup"}
           </Button>
-          {showCliCommands && (
-            <span className="text-sm text-ink-muted">
-              Same on the command line:{" "}
-              <span className="font-mono-code">uv run chavanni backup-encrypted &lt;file&gt;</span>
-            </span>
-          )}
         </div>
       </form>
       {message && <Callout tone="success">{message}</Callout>}
@@ -198,20 +184,16 @@ export const FullBackupCard: React.FC<FullBackupCardProps> = ({
           {error}
         </Callout>
       )}
-      <div className="border-t border-rule pt-3 space-y-2.5">
-        <div className="space-y-0.5">
-          <h3 className="text-md font-semibold text-ink">
-            Restore from encrypted full backup
-          </h3>
-          <p className="text-sm text-ink-muted leading-relaxed">
-            Upload a <span className="font-mono-code">.chavanni-backup</span> file and enter its
-            passphrase to restore the database, master key, configuration, and raw statements in
-            one step.
-          </p>
-        </div>
-        <form onSubmit={startRestoreUpload} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div className="pt-6 space-y-2.5">
+        <SettingsHeading
+          level={3}
+          about="Upload a .chavanni-backup file and enter its passphrase to restore the database, master key, configuration, and raw statements in one step."
+        >
+          Restore from encrypted full backup
+        </SettingsHeading>
+        <form onSubmit={startRestoreUpload} className="max-w-3xl grid grid-cols-1 sm:grid-cols-2 gap-3">
           <label className="block">
-            <span className="text-sm text-ink-muted">Encrypted backup file</span>
+            <span className="text-sm font-semibold">Encrypted backup file</span>
             <input
               ref={fileInputRef}
               type="file"
@@ -259,11 +241,15 @@ export const FullBackupCard: React.FC<FullBackupCardProps> = ({
       </div>
 
       {showCliCommands && (
-        <div className="rounded-box border border-rule bg-surface-sunken p-2.5 space-y-1 text-sm text-ink-muted leading-relaxed">
-          <div className="flex items-start gap-1.5 text-ink font-semibold">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-            <span>Restoring on a new machine</span>
-          </div>
+        <div className="max-w-3xl space-y-2">
+          <More label="Back up from a terminal">
+            <p>
+              <span className="font-mono-code text-ink">
+                uv run chavanni backup-encrypted &lt;file&gt;
+              </span>
+            </p>
+          </More>
+          <More label="Restoring on a new machine">
           <p>
             Install Chavanni, then run{" "}
             <span className="font-mono-code text-ink">
@@ -292,6 +278,7 @@ export const FullBackupCard: React.FC<FullBackupCardProps> = ({
             ), open the link it prints and register a new passkey; old passkeys for the old address
             stay unusable.
           </p>
+        </More>
         </div>
       )}
 

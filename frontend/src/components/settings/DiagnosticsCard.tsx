@@ -1,9 +1,10 @@
-import { ChevronDown, ChevronRight, Download, FileText, RefreshCw } from "../ui/icons";
+import { ChevronDown, ChevronRight, Download, RefreshCw } from "../ui/icons";
 import React, { useCallback, useState } from "react";
 import type { components } from "../../api/schema";
 import { apiFetch, apiJson, dataModeHeaders } from "../../lib/api";
 import { downloadBlob, filenameFromDisposition } from "../../lib/download";
-import { Button, Card } from "../ui";
+import { Button, Callout, Card } from "../ui";
+import { SettingsHeading } from "./SettingsHeading";
 
 type DiagnosticsResponse = components["schemas"]["DiagnosticsResponse"];
 
@@ -71,18 +72,10 @@ export const DiagnosticsCard: React.FC = () => {
 
   return (
     <Card className="p-5 space-y-3 text-base">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1 max-w-2xl">
-          <h2 className="text-md font-semibold flex items-center gap-1.5">
-            <FileText className="w-4 h-4 text-accent" />
-            <span>Diagnostics &amp; Logs</span>
-          </h2>
-          <p className="text-sm text-ink-muted leading-relaxed">
-            Inspect recent server and scheduler logs or download a plain-text diagnostics report
-            for troubleshooting. PANs, PRANs, tokens, cookies, passphrases, recovery keys, and
-            home directory paths are automatically redacted.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SettingsHeading about="Recent server and scheduler logs, or a plain-text report for troubleshooting. PANs, PRANs, tokens, cookies, passphrases, recovery keys, and home directory paths are redacted.">
+          {"Diagnostics & Logs"}
+        </SettingsHeading>
         <div className="flex flex-wrap items-center gap-2">
           <Button
             aria-expanded={expanded}
@@ -96,7 +89,6 @@ export const DiagnosticsCard: React.FC = () => {
             <span>{expanded ? "Hide recent logs" : "View recent logs"}</span>
           </Button>
           <Button
-            variant="primary"
             icon={<Download />}
             disabled={downloading}
             onClick={downloadDiagnostics}
@@ -107,17 +99,14 @@ export const DiagnosticsCard: React.FC = () => {
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="rounded-box border border-error/50 bg-error-soft px-2.5 py-1.5 text-sm text-error break-words"
-        >
+        <Callout tone="error" className="break-words">
           {error}
-        </div>
+        </Callout>
       )}
 
       {expanded && (
         <div className="space-y-2.5 pt-1">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-box border border-rule bg-surface-sunken px-3 py-2 text-xs text-ink-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
             {data ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span>
@@ -148,7 +137,7 @@ export const DiagnosticsCard: React.FC = () => {
           <pre
             tabIndex={0}
             aria-label="Recent diagnostic logs"
-            className="max-h-[300px] overflow-auto rounded-box border border-rule bg-surface-sunken p-3 font-mono-code text-xs leading-relaxed text-ink whitespace-pre-wrap break-words"
+            className="max-h-[300px] overflow-auto rounded-box bg-surface-sunken p-3 font-mono-code text-xs leading-relaxed text-ink whitespace-pre-wrap break-words"
           >
             {loading && !data
               ? "Loading recent logs…"
@@ -158,7 +147,7 @@ export const DiagnosticsCard: React.FC = () => {
           </pre>
 
           {data && (
-            <div className="text-xs text-ink-muted">
+            <div className="text-sm text-ink-muted">
               Showing {data.lines.length} of {data.total_available} available line
               {data.total_available === 1 ? "" : "s"}
               {data.truncated ? " (download diagnostics for up to 1,000 lines)" : ""}.
@@ -167,11 +156,11 @@ export const DiagnosticsCard: React.FC = () => {
 
           {data?.scheduler_lines && data.scheduler_lines.length > 0 && (
             <>
-              <h3 className="text-sm font-semibold">Scheduler</h3>
+              <SettingsHeading level={3}>Scheduler</SettingsHeading>
               <pre
                 tabIndex={0}
                 aria-label="Recent scheduler logs"
-                className="max-h-[300px] overflow-auto rounded-box border border-rule bg-surface-sunken p-3 font-mono-code text-xs leading-relaxed text-ink whitespace-pre-wrap break-words"
+                className="max-h-[300px] overflow-auto rounded-box bg-surface-sunken p-3 font-mono-code text-xs leading-relaxed text-ink whitespace-pre-wrap break-words"
               >
                 {data.scheduler_lines.join("\n")}
               </pre>

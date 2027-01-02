@@ -79,6 +79,12 @@ export function formatIstTimeOrDay(ts: string, now: Date = new Date()): string {
   return day === todayIst(now) ? time : `${formatDayMonth(day, now)} ${time}`;
 }
 
+/** Stored timestamp as IST "today 23:30", else "16 Dec 23:30". */
+export function formatIstDayAndTime(ts: string, now: Date = new Date()): string {
+  const short = formatIstTimeOrDay(ts, now);
+  return /^\d{2}:\d{2}$/.test(short) ? `today ${short}` : short;
+}
+
 /** "Prices as of 16 Dec" for a feed's data date, or a plain statement when there is none. */
 export function pricesAsOfLabel(dataDate: string | null | undefined): string {
   return dataDate ? `Prices as of ${formatDayMonth(dataDate)}` : "No prices yet";

@@ -2,8 +2,10 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Trash2 } from "../ui/icons";
 import { apiJson } from "../../lib/api";
 import type { SavedColumnMapping } from "../../lib/inbox";
-import { formatIstDate } from "../../lib/istDate";
+import { formatDayMonth, formatIstDate } from "../../lib/istDate";
 import { Button, Callout, Card } from "../ui";
+import { PlainTable } from "./PlainTable";
+import { SettingsHeading } from "./SettingsHeading";
 
 /** Saved column mappings (issue #40): the next file with those columns uses them. */
 export const SavedColumnMappingsCard: React.FC<{ onMessage?: (message: string) => void }> = ({
@@ -46,72 +48,59 @@ export const SavedColumnMappingsCard: React.FC<{ onMessage?: (message: string) =
 
   return (
     <Card className="p-5 space-y-3">
-      <div>
-        <h2 className="text-lg font-semibold">Saved Column Mappings</h2>
-        <p className="text-sm text-ink-muted mt-0.5">
-          Mappings saved when a CSV or Excel file is imported with “Match the columns yourself”.
-          A later file with the same columns in the same order offers the saved mapping. Delete one
-          to ask for its columns and answers again.
-        </p>
-      </div>
+      <SettingsHeading about="Saved when a CSV or Excel file is imported with “Match the columns yourself”. A later file with the same columns in the same order offers the saved mapping. Delete one to ask for its columns and answers again.">
+        Saved Column Mappings
+      </SettingsHeading>
       {error && <Callout tone="error">{error}</Callout>}
-      <div className="border border-rule rounded-box overflow-x-auto" tabIndex={0}>
-        <table className="cv-ledger-table">
+      {items.length === 0 ? (
+        <p className="text-sm text-ink-muted">
+          {loaded ? "No saved column mappings yet." : "Loading saved mappings…"}
+        </p>
+      ) : (
+        <PlainTable>
           <thead>
             <tr>
               <th>Columns</th>
-              <th>File</th>
-              <th>Holdings</th>
+              <th>Reads</th>
               <th>Saved</th>
-              <th>Action</th>
+              <th>
+                <span className="sr-only">Action</span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {!loaded ? (
-              <tr>
-                <td colSpan={5} className="text-center py-4 text-ink-muted">
-                  Loading saved mappings…
-                </td>
-              </tr>
-            ) : items.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="text-center py-4 text-ink-muted">
-                  No saved column mappings yet.
-                </td>
-              </tr>
-            ) : (
-              items.map((item) => (
-                <tr key={item.id}>
-                  <td className="whitespace-normal text-sm">{item.columns.join(", ")}</td>
-                  <td>{item.file_kind === "excel" ? "Excel" : "CSV"}</td>
-                  <td>
-                    {item.kind === "mutual_fund"
-                      ? "Mutual funds"
-                      : item.kind === "shares_etf"
+            {items.map((item) => (
+              <tr key={item.id}>
+                <td className="text-md font-semibold whitespace-normal">{item.columns.join(", ")}</td>
+                <td className="st-wide text-sm">
+                  {item.file_kind === "excel" ? "Excel" : "CSV"} ·{" "}
+                  {item.kind === "mutual_fund"
+                    ? "Mutual funds"
+                    : item.kind === "shares_etf"
                       ? "Shares or ETFs"
                       : "—"}
-                  </td>
-                  <td className="font-mono-figure text-sm">
-                    {formatIstDate(item.created_at)}
-                  </td>
-                  <td>
-                    <Button
-                      variant="danger-quiet"
-                      size="sm"
-                      icon={<Trash2 />}
-                      disabled={busyId === item.id}
-                      onClick={() => void remove(item.id)}
-                      aria-label={`Delete saved mapping for ${item.columns.join(", ")}`}
-                    >
-                      {busyId === item.id ? "Deleting…" : "Delete"}
-                    </Button>
-                  </td>
-                </tr>
-              ))
-            )}
+                </td>
+                <td className="text-sm">
+                  <span className="st-short text-ink-muted">Saved: </span>
+                  {formatDayMonth(formatIstDate(item.created_at))}
+                </td>
+                <td>
+                  <Button
+                    variant="danger-quiet"
+                    size="sm"
+                    icon={<Trash2 />}
+                    disabled={busyId === item.id}
+                    onClick={() => void remove(item.id)}
+                    aria-label={`Delete saved mapping for ${item.columns.join(", ")}`}
+                  >
+                    {busyId === item.id ? "Deleting…" : "Delete"}
+                  </Button>
+                </td>
+              </tr>
+            ))}
           </tbody>
-        </table>
-      </div>
+        </PlainTable>
+      )}
     </Card>
   );
 };

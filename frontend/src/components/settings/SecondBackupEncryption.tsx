@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import type { components } from "../../api/schema";
 import { apiJson } from "../../lib/api";
 import { Button, Callout, ConfirmDialog, Field, Input } from "../ui";
-import { Lock } from "../ui/icons";
+import { SettingsHeading } from "./SettingsHeading";
 
 type SecondBackupFolderDto = components["schemas"]["SecondBackupFolderDto"];
 type DeletedFilesResponse = components["schemas"]["DeletedFilesResponse"];
@@ -100,27 +100,49 @@ export const SecondBackupEncryption: React.FC<SecondBackupEncryptionProps> = ({
   return (
     <section
       aria-label="Encryption for the second backup folder"
-      className="border-t border-rule pt-3 space-y-2.5"
+      className="pt-6 space-y-2.5"
     >
-      <div className="space-y-0.5">
-        <h3 className="text-base font-semibold flex items-center gap-1.5">
-          <Lock className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
-          <span>
-            {!status.encrypted
-              ? "Encrypt copies here"
-              : status.configured_path
-                ? "Encryption is on"
-                : "Encryption is on for the next folder you choose"}
-          </span>
-        </h3>
-        <p className="text-sm text-ink-muted leading-relaxed">
-          {status.encrypted
-            ? "Each copy is a complete backup, including saved statements. To restore one on any computer, use the restore form below with its passphrase."
-            : "Recommended for a cloud drive or a disk that leaves your home. Each copy becomes a complete backup, including saved statements, that opens on any computer with your passphrase. The 7 newest daily and 3 newest monthly copies are kept."}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <SettingsHeading
+          level={3}
+          about={
+            status.encrypted
+              ? "Each copy is a complete backup, including saved statements. To restore one on any computer, use the restore form below with its passphrase."
+              : "Recommended for a cloud drive or a disk that leaves your home. Each copy becomes a complete backup, including saved statements, that opens on any computer with your passphrase. The 7 newest daily and 3 newest monthly copies are kept."
+          }
+        >
+          {!status.encrypted
+            ? "Encrypt copies here"
+            : status.configured_path
+              ? "Encryption is on"
+              : "Encryption is on for the next folder you choose"}
+        </SettingsHeading>
+        {!showForm && (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              disabled={busy || !status.available}
+              onClick={() => {
+                setMessage(null);
+                setEditing(true);
+              }}
+            >
+              {status.encrypted ? "Change passphrase" : "Set a passphrase"}
+            </Button>
+            {status.encrypted && (
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => openDialog("turn-off")}
+              >
+                Turn off encryption
+              </Button>
+            )}
+          </div>
+        )}
       </div>
 
-      {showForm ? (
+      {showForm && (
         <form onSubmit={save} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Folder passphrase">
             <Input
@@ -172,28 +194,6 @@ export const SecondBackupEncryption: React.FC<SecondBackupEncryptionProps> = ({
             )}
           </div>
         </form>
-      ) : (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            disabled={busy || !status.available}
-            onClick={() => {
-              setMessage(null);
-              setEditing(true);
-            }}
-          >
-            {status.encrypted ? "Change passphrase" : "Set a passphrase"}
-          </Button>
-          {status.encrypted && (
-            <Button
-              size="sm"
-              disabled={busy}
-              onClick={() => openDialog("turn-off")}
-            >
-              Turn off encryption
-            </Button>
-          )}
-        </div>
       )}
 
       {status.encrypted && status.available && !status.latest_encrypted && !mustEnter && (

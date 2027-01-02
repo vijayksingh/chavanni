@@ -1,0 +1,66 @@
+/* A table that sits straight on its card: no frame, no grey heading band, and its first and last
+   columns line up with the card's text. Doubled class names win over each theme's own table rules. */
+.st-table-room { container-type: inline-size; }
+
+.st-table.st-table :is(th, td) {
+  padding-inline: calc(var(--spacing) * 3);
+  background-color: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+.st-table.st-table th { position: static; padding-block: calc(var(--spacing) * 1.5); }
+.st-table.st-table td { height: auto; padding-block: calc(var(--spacing) * 2.5); border-radius: 0; }
+.st-table.st-table :is(thead, tbody) :is(th, td):first-child { padding-inline-start: 0; }
+.st-table.st-table :is(thead, tbody) :is(th, td):last-child { padding-inline-end: 0; text-align: end; }
+.st-table.st-table tbody tr:last-child td { border-bottom: 0; padding-block-end: 0; }
+.st-table.st-table tbody tr:hover { background-color: transparent; }
+.st-table .st-short { display: none; }
+.st-table .st-under { display: block; }
+.st-table .st-buttons { justify-content: flex-end; }
+.st-table .st-schedule { width: calc(var(--spacing) * 44); }
+
+/* A backup's copy buttons show when its row is pointed at or used, and always on a touch screen. */
+.st-table .st-reveal { transition: opacity var(--cv-duration-fast) var(--ease-out); }
+@media (hover: hover) {
+  .st-table tr:not(:hover, :focus-within) .st-reveal { opacity: 0; pointer-events: none; }
+}
+
+/* Too narrow for columns: each row becomes the name, then its facts, with its button at the end. */
+@container (max-width: 51.99rem) {
+  .st-table.st-table, .st-table.st-table tbody { display: block; }
+  .st-table.st-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .st-table.st-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: calc(var(--spacing) * 3);
+    row-gap: calc(var(--spacing) * 1);
+    align-items: center;
+    padding-block: calc(var(--spacing) * 3);
+    border-bottom: 1px solid var(--cv-rule);
+  }
+  .st-table.st-table tbody tr:last-child { border-bottom: 0; padding-block-end: 0; }
+  .st-table.st-table.st-table tbody tr > td { padding: 0; border: 0; white-space: normal; text-align: start; }
+  .st-table.st-table td:is(:first-child, .st-wide) { grid-column: 1 / -1; }
+  .st-table.st-table td:empty { display: none; }
+  .st-table .st-short { display: inline; }
+  .st-table .st-buttons { justify-content: flex-start; }
+
+  /* The name leads its line and its switch ends it, as in a phone's settings. */
+  .st-table .st-lead { flex-direction: row-reverse; justify-content: space-between; }
+
+  /* A job: its name, its schedule with a button if it needs one, then when it runs. */
+  .st-jobs.st-jobs tbody tr { display: flex; flex-wrap: wrap; row-gap: calc(var(--spacing) * 1.5); }
+  .st-jobs.st-jobs td:first-child { flex: 1 0 100%; }
+  .st-jobs.st-jobs td:nth-child(2) { flex: 1 1 8rem; min-width: 0; }
+  .st-jobs .st-schedule { width: 100%; }
+  .st-jobs.st-jobs td:nth-child(n + 3) { order: 2; }
+  .st-jobs.st-jobs td:last-child { order: 1; }
+  .st-jobs .st-under { display: inline; }
+  .st-jobs .st-under::before { content: "\a0· "; }
+}

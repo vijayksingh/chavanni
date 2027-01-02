@@ -1,8 +1,8 @@
-import { Clock, Play, RotateCcw } from "../ui/icons";
+import { RotateCcw } from "../ui/icons";
 import React, { useState } from "react";
 import type { components } from "../../api/schema";
 import { apiJson } from "../../lib/api";
-import { Badge, Button, Card, Field, Input, Select, Switch } from "../ui";
+import { Button, Card, Field, Input, Select, Switch } from "../ui";
 import { BrokerRecipesCard } from "./BrokerRecipesCard";
 import { DatabaseBackupCard } from "./DatabaseBackupCard";
 import { DiagnosticsCard } from "./DiagnosticsCard";
@@ -11,11 +11,14 @@ import { ExchangeRatesCard } from "./ExchangeRatesCard";
 import { FullBackupCard } from "./FullBackupCard";
 import { SecondBackupCard } from "./SecondBackupCard";
 import { StatementFilesCard } from "./StatementFilesCard";
-import { CRON_PRESETS } from "../../lib/cron";
-import { formatDayMonth, formatIst, formatIstDate } from "../../lib/istDate";
+import { PlainTable } from "./PlainTable";
+import { SettingsHeading } from "./SettingsHeading";
+import { ScheduledJobRow } from "./ScheduledJobRow";
+import { formatDayMonth, formatIstDate } from "../../lib/istDate";
 import { instrumentKindLabel } from "../../lib/labels";
 
 type SettingsSummaryResponse = components["schemas"]["SettingsSummaryResponse"];
+type ScheduledJobDto = components["schemas"]["ScheduledJobDto"];
 type PreferencesUpdateResponse = components["schemas"]["PreferencesUpdateResponse"];
 type RestoreResponse = components["schemas"]["RestoreResponse"];
 
@@ -78,227 +81,120 @@ export const SettingsSystemTab: React.FC<{
   const [backfillStart, setBackfillStart] = useState("");
   const [backfillEnd, setBackfillEnd] = useState("");
   const [backfillBusy, setBackfillBusy] = useState(false);
+  const jobs = summary?.scheduled_jobs ?? [];
+  const act = async (
+    job: ScheduledJobDto,
+    action: () => Promise<unknown>,
+    done: string,
+    failed: string
+  ) => {
+    setSchedBusyJob(job.job_name);
+    setErrMsg(null);
+    setStatusMsg(null);
+    try {
+      await action();
+      setStatusMsg(done);
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : failed);
+    } finally {
+      setSchedBusyJob(null);
+    }
+  };
+  const runJob = (job: ScheduledJobDto) =>
+    void act(job, () => onRunJob(job.job_name), `Completed ${job.label}.`, `${job.label} failed`);
   const caSyncEnabled =
     (summary?.preferences?.sched_sync_corporate_actions_enabled ?? "true") === "true";
   return (
         <div className="space-y-4">
           <Card className="p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-lg font-semibold flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-accent" />
-                  <span>Scheduled Sync &amp; Backup Jobs (IST)</span>
-                </h2>
-                <p className="text-sm text-ink-muted mt-0.5">
-                  Toggle automated jobs or customize their 5-field cron schedules (Asia/Kolkata).
-                  Changes apply at once. A job missed while Chavanni wasn't running runs once when it
-                  starts again.
-                  {sampleMode && (
-                    <span className="block mt-1 text-ink">
-                      Feeds and scheduled jobs do not run with sample data; only the backup job is
-                      available.
-                    </span>
-                  )}
-                </p>
-              </div>
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <SettingsHeading
+                about={[
+                  "Changes apply at once. A job missed while Chavanni wasn't running runs once when it starts again.",
+                  ...jobs.map((job) => `${job.label}: ${job.description}`),
+                ].join("\n\n")}
+              >
+                {"Scheduled Sync & Backup Jobs"}
+              </SettingsHeading>
+              {/* One control for every job, so its button isn't repeated on each row. */}
+              <Select
+                label="Run a job now"
+                className="!w-full sm:!w-52"
+                value=""
+                placeholder={schedBusyJob ? "Working…" : "Run a job now"}
+                disabled={schedBusyJob !== null || jobs.length === 0}
+                onValueChange={(name) => {
+                  const job = jobs.find((j) => j.job_name === name);
+                  if (job) runJob(job);
+                }}
+                options={jobs
+                  .filter((job) => !sampleMode || job.job_name === "backup")
+                  .map((job) => ({ value: job.job_name, label: job.label }))}
+              />
             </div>
+            {sampleMode && (
+              <p className="text-sm">
+                Feeds and scheduled jobs do not run with sample data; only the backup job is available.
+              </p>
+            )}
 
-            <div className="border border-rule rounded-box overflow-x-auto" tabIndex={0}>
-              <table className="cv-ledger-table min-w-[760px]">
-                <thead>
-                  <tr>
-                    <th>Job</th>
-                    <th>Enabled</th>
-                    <th>Schedule (IST cron)</th>
-                    <th>Next run (IST)</th>
-                    <th>Last run</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(summary?.scheduled_jobs || []).map((job) => {
-                    const draft = cronDraft[job.job_name] ?? job.cron;
-                    const dirty = draft.trim() !== job.cron;
-                    const presetValue = CRON_PRESETS.some((p) => p.value === draft.trim())
-                      ? draft.trim()
-                      : "__custom__";
-                    const isBusy = schedBusyJob === job.job_name;
-                    return (
-                      <tr key={job.job_name}>
-                        <td>
-                          <div className="font-semibold text-base">{job.label}</div>
-                          <div className="text-xs text-ink-muted">
-                            {job.description}
-                          </div>
-                        </td>
-                        <td>
-                          <Switch
-                            checked={job.enabled}
-                            disabled={isBusy}
-                            aria-label={`Toggle ${job.label}`}
-                            label={job.enabled ? "On" : "Paused"}
-                            onCheckedChange={async (next) => {
-                              setSchedBusyJob(job.job_name);
-                              setErrMsg(null);
-                              setStatusMsg(null);
-                              try {
-                                await onUpdateSchedule(job.job_name, next, job.cron);
-                                setStatusMsg(
-                                  `${job.label} ${next ? "enabled" : "paused"}.`
-                                );
-                              } catch (err) {
-                                setErrMsg(
-                                  err instanceof Error ? err.message : "Failed to update schedule"
-                                );
-                              } finally {
-                                setSchedBusyJob(null);
-                              }
-                            }}
-                          />
-                        </td>
-                        <td>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Select
-                              label={`Preset schedule for ${job.label}`}
-                              size="sm"
-                              className="!w-auto"
-                              value={presetValue}
-                              onValueChange={(next) => {
-                                if (next !== "__custom__") {
-                                  setCronDraft({ ...cronDraft, [job.job_name]: next });
-                                }
-                              }}
-                              options={[
-                                ...CRON_PRESETS.map((p) => ({ value: p.value, label: p.label })),
-                                { value: "__custom__", label: "Custom cron" },
-                              ]}
-                            />
-                            <Input
-                              type="text"
-                              size="sm"
-                              mono
-                              aria-label={`Cron expression for ${job.label}`}
-                              value={draft}
-                              onChange={(e) =>
-                                setCronDraft({ ...cronDraft, [job.job_name]: e.target.value })
-                              }
-                              className="!w-32"
-                            />
-                            {dirty && (
-                              <Button
-                                size="sm"
-                                disabled={isBusy}
-                                onClick={async () => {
-                                  setSchedBusyJob(job.job_name);
-                                  setErrMsg(null);
-                                  setStatusMsg(null);
-                                  try {
-                                    await onUpdateSchedule(job.job_name, job.enabled, draft);
-                                    setCronDraft((d) => withoutSaved(d, { [job.job_name]: draft }));
-                                    setStatusMsg(`Saved schedule for ${job.label}.`);
-                                  } catch (err) {
-                                    setErrMsg(
-                                      err instanceof Error
-                                        ? err.message
-                                        : "Invalid cron expression"
-                                    );
-                                  } finally {
-                                    setSchedBusyJob(null);
-                                  }
-                                }}
-                              >
-                                Save
-                              </Button>
-                            )}
-                          </div>
-                        </td>
-                        <td className="font-mono-figure text-sm text-ink-muted whitespace-nowrap">
-                          {job.enabled && job.next_run_at
-                            ? formatIst(job.next_run_at)
-                            : "Paused"}
-                        </td>
-                        <td>
-                          {job.last_status ? (
-                            <div className="space-y-0.5">
-                              <Badge
-                                tone={
-                                  job.last_status === "ok"
-                                    ? "gain"
-                                    : job.last_status === "failed"
-                                    ? "error"
-                                    : "neutral"
-                                }
-                              >
-                                {job.last_status}
-                              </Badge>
-                              {job.last_started_at && (
-                                <div className="font-mono-figure text-2xs text-ink-muted">
-                                  {formatIst(job.last_started_at)}
-                                </div>
-                              )}
-                              {job.last_data_date && (
-                                <div className="text-2xs text-ink-muted">
-                                  {job.job_name === "sync-fund-costs" ? "Downloaded" : "Data as of"}{" "}
-                                  {formatDayMonth(job.last_data_date)}
-                                </div>
-                              )}
-                              {job.last_error && (
-                                <div
-                                  title={job.last_error}
-                                  className="text-2xs text-error max-w-[180px] truncate"
-                                >
-                                  {job.last_error}
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-sm text-ink-muted">Never</span>
-                          )}
-                        </td>
-                        <td>
-                          <div className="flex flex-col items-start gap-1">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              icon={<Play />}
-                              disabled={schedBusyJob !== null || (sampleMode && job.job_name !== "backup")}
-                              title={sampleMode && job.job_name !== "backup" ? "Not available with sample data" : undefined}
-                              onClick={async () => {
-                                setSchedBusyJob(job.job_name);
-                                setErrMsg(null);
-                                setStatusMsg(null);
-                                try {
-                                  await onRunJob(job.job_name);
-                                  setStatusMsg(`Completed ${job.label}.`);
-                                } catch (err) {
-                                  setErrMsg(
-                                    err instanceof Error ? err.message : `${job.label} failed`
-                                  );
-                                } finally {
-                                  setSchedBusyJob(null);
-                                }
-                              }}
-                            >
-                              {isBusy ? "Working…" : "Run now"}
-                            </Button>
-                            {sampleMode && job.job_name !== "backup" && (
-                              <span className="text-xs text-ink-muted">Not available with sample data</span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div className="border-t border-rule pt-3 space-y-2.5">
-              <div className="text-sm text-ink-muted leading-relaxed">
-                <strong>Corporate-action data (NSE &amp; BSE)</strong> is enabled by default so
-                splits, bonuses, and ISIN changes are detected automatically. It downloads daily
-                NSE PR archives; BSE bhavcopy is fetched only when you hold a BSE-only share. You
-                can pause or turn it off above at any time.
-              </div>
+            <PlainTable className="st-jobs">
+              <thead>
+                <tr>
+                  <th>Job</th>
+                  <th>Runs (IST)</th>
+                  <th>Next run (IST)</th>
+                  <th>Last run (IST)</th>
+                  <th>
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {jobs.map((job) => {
+                  const draft = cronDraft[job.job_name] ?? job.cron;
+                  const unavailable = sampleMode && job.job_name !== "backup";
+                  return (
+                    <ScheduledJobRow
+                      key={job.job_name}
+                      job={job}
+                      draft={draft}
+                      onDraft={(cron) => setCronDraft((d) => ({ ...d, [job.job_name]: cron }))}
+                      busy={schedBusyJob === job.job_name}
+                      cantRun={schedBusyJob !== null || unavailable}
+                      cantRunReason={unavailable ? "Not available with sample data" : undefined}
+                      onToggle={(next) =>
+                        void act(
+                          job,
+                          () => onUpdateSchedule(job.job_name, next, job.cron),
+                          `${job.label} ${next ? "enabled" : "paused"}.`,
+                          "Failed to update schedule"
+                        )
+                      }
+                      onSave={() =>
+                        void act(
+                          job,
+                          async () => {
+                            await onUpdateSchedule(job.job_name, job.enabled, draft);
+                            setCronDraft((d) => withoutSaved(d, { [job.job_name]: draft }));
+                          },
+                          `Saved schedule for ${job.label}.`,
+                          "Invalid cron expression"
+                        )
+                      }
+                      onRun={() => runJob(job)}
+                    />
+                  );
+                })}
+              </tbody>
+            </PlainTable>
+            <div className="pt-6 space-y-2.5">
+              <SettingsHeading
+                level={3}
+                about="Corporate-action data finds splits, bonuses and ISIN changes in NSE's daily PR archives. BSE bhavcopy is fetched only when you hold a BSE-only share. Choose dates to download older files."
+              >
+                Older corporate actions
+              </SettingsHeading>
               <form
                 className="flex flex-wrap items-end gap-2.5"
                 onSubmit={async (e) => {
@@ -339,24 +235,28 @@ export const SettingsSystemTab: React.FC<{
                   }
                 }}
               >
-                <Field label="Backfill from">
-                  <Input
-                    size="sm"
-                    type="date"
-                    value={backfillStart}
-                    onChange={(e) => setBackfillStart(e.target.value)}
-                    disabled={sampleMode || !caSyncEnabled || backfillBusy}
-                  />
-                </Field>
-                <Field label="Backfill to">
-                  <Input
-                    size="sm"
-                    type="date"
-                    value={backfillEnd}
-                    onChange={(e) => setBackfillEnd(e.target.value)}
-                    disabled={sampleMode || !caSyncEnabled || backfillBusy}
-                  />
-                </Field>
+                <div className="w-44">
+                  <Field label="Backfill from">
+                    <Input
+                      size="sm"
+                      type="date"
+                      value={backfillStart}
+                      onChange={(e) => setBackfillStart(e.target.value)}
+                      disabled={sampleMode || !caSyncEnabled || backfillBusy}
+                    />
+                  </Field>
+                </div>
+                <div className="w-44">
+                  <Field label="Backfill to">
+                    <Input
+                      size="sm"
+                      type="date"
+                      value={backfillEnd}
+                      onChange={(e) => setBackfillEnd(e.target.value)}
+                      disabled={sampleMode || !caSyncEnabled || backfillBusy}
+                    />
+                  </Field>
+                </div>
                 <Button
                   type="submit"
                   size="sm"
@@ -371,30 +271,16 @@ export const SettingsSystemTab: React.FC<{
           </Card>
 
           <Card className="p-5 space-y-3">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-1 max-w-2xl">
-                <h2 className="text-lg font-semibold">Per-holding price lookups</h2>
-                <p className="text-base text-ink-muted leading-relaxed">
-                  Most feeds download files that are the same for everyone (AMFI NAVs, NSE
-                  bhavcopy, index lists, mutual-fund archives), so those servers learn nothing
-                  about what you hold. Per-holding lookups ask about one holding at a time:{" "}
-                  <strong>mfapi.in</strong> receives each held fund&apos;s scheme code, and{" "}
-                  <strong>Yahoo Finance</strong> receives each held Indian stock, ETF or SGB ticker
-                  (for history backfill) and each open US share ticker (daily after US market
-                  close). Note that sending a US ticker reveals which companies you hold — if your
-                  only foreign share is an employer RSU, that names your employer. Turn this off
-                  and neither server is asked; fund history then comes from the bulk archive only,
-                  Indian stock prices still come from daily bhavcopies, and US prices can be
-                  entered by hand in Holdings.
-                </p>
-              </div>
+            <div className="flex items-center justify-between gap-3">
+              <SettingsHeading
+                about={
+                  "Most feeds download files that are the same for everyone (AMFI NAVs, NSE bhavcopy, index lists, mutual-fund archives), so those servers learn nothing about what you hold. mfapi.in and Yahoo Finance are asked about one holding at a time: Indian tickers for history backfill, US ones daily after the market closes.\n\nTurn this off and neither is asked. Fund history then comes from the bulk archive only, Indian stock prices still come from daily bhavcopies, and you can enter US prices by hand in Holdings."
+                }
+              >
+                Per-holding price lookups
+              </SettingsHeading>
               <Switch
                 checked={(summary?.preferences?.per_holding_lookups_enabled ?? "true") !== "false"}
-                label={
-                  (summary?.preferences?.per_holding_lookups_enabled ?? "true") !== "false"
-                    ? "On"
-                    : "Off"
-                }
                 aria-label="Per-holding price lookups"
                 onCheckedChange={async (next) => {
                   setErrMsg(null);
@@ -413,11 +299,17 @@ export const SettingsSystemTab: React.FC<{
                 }}
               />
             </div>
+            <p className="max-w-3xl text-sm">
+              Sends each held fund&apos;s scheme code to mfapi.in, and each held stock, ETF or SGB
+              ticker to Yahoo Finance. A US ticker can name your employer, if your only foreign share
+              is an RSU.
+            </p>
           </Card>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <Card className="p-5 space-y-3">
-              <h2 className="text-lg font-semibold">Freshness &amp; Staleness Thresholds (Days)</h2>
+              <SettingsHeading about="How many days old each source can get before Chavanni calls it stale.">
+                {"Freshness & Staleness Thresholds (days)"}
+              </SettingsHeading>
               <form
                 onSubmit={async (e) => {
                   e.preventDefault();
@@ -440,20 +332,17 @@ export const SettingsSystemTab: React.FC<{
                     setErrMsg(err instanceof Error ? err.message : "Failed to save thresholds");
                   }
                 }}
-                className="grid grid-cols-2 gap-3 text-base"
+                className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] items-end gap-x-5 gap-y-3 text-base"
               >
                 {(
                   [
-                    ["staleness_cas_days", "CAS statements (CAMS, KFintech & MFCentral, days)"],
-                    [
-                      "staleness_broker_days",
-                      "Broker & depository statements (Zerodha & CDSL, days)",
-                    ],
-                    ["staleness_nav_days", "AMFI NAV feed (days)"],
-                    ["staleness_bhavcopy_days", "NSE Bhavcopy (days)"],
-                    ["staleness_corporate_actions_days", "Corporate action announcements (days)"],
-                    ["staleness_chavanni_csv_days", "Chavanni CSV (days)"],
-                    ["staleness_mf_portfolios_days", "MF portfolio disclosures (days)"],
+                    ["staleness_cas_days", "CAS statements (CAMS, KFintech & MFCentral)"],
+                    ["staleness_broker_days", "Broker & depository statements (Zerodha & CDSL)"],
+                    ["staleness_nav_days", "AMFI NAV feed"],
+                    ["staleness_bhavcopy_days", "NSE Bhavcopy"],
+                    ["staleness_corporate_actions_days", "Corporate action announcements"],
+                    ["staleness_chavanni_csv_days", "Chavanni CSV"],
+                    ["staleness_mf_portfolios_days", "MF portfolio disclosures"],
                   ] as const
                 ).map(([k, lbl]) => (
                   <Field key={k} label={lbl}>
@@ -461,11 +350,14 @@ export const SettingsSystemTab: React.FC<{
                       type="number"
                       min={1}
                       value={prefDraft[k] ?? summary?.preferences?.[k] ?? STALENESS_DEFAULTS[k]}
-                      onChange={(e) => setPrefDraft({ ...prefDraft, [k]: e.target.value })}
+                      onChange={(e) => {
+                        const days = e.target.value;
+                        setPrefDraft((d) => ({ ...d, [k]: days }));
+                      }}
                     />
                   </Field>
                 ))}
-                <div className="col-span-2 flex flex-wrap items-center gap-2">
+                <div className="col-span-full">
                   <Button type="submit">Save thresholds</Button>
                 </div>
               </form>
@@ -478,7 +370,6 @@ export const SettingsSystemTab: React.FC<{
               onRunBackup={onRunBackup}
               onRestored={onRestored}
             />
-          </div>
 
           {sampleMode ? (
             <Card className="p-4 text-base text-ink-muted">
@@ -513,45 +404,39 @@ export const SettingsSystemTab: React.FC<{
           />
 
           <Card className="p-5 space-y-3">
-            <div>
-              <h2 className="text-lg font-semibold">
-                Ignored Instruments (Skipped on Future Imports)
-              </h2>
-              <p className="text-sm text-ink-muted mt-0.5">
-                Holdings removed with &ldquo;Ignore in future CAS / broker imports&rdquo; are
-                automatically skipped when uploading new statements. Restore one here to import it
-                again.
+            <SettingsHeading about="Holdings removed with “Ignore in future CAS / broker imports” are skipped when you upload new statements. Restore one here to import it again.">
+              Ignored Instruments
+            </SettingsHeading>
+            {!summary?.ignored_instruments?.length ? (
+              <p className="text-sm text-ink-muted">
+                No ignored instruments.
               </p>
-            </div>
-            <div className="border border-rule rounded-box overflow-x-auto" tabIndex={0}>
-              <table className="cv-ledger-table">
+            ) : (
+              <PlainTable>
                 <thead>
                   <tr>
                     <th>Instrument</th>
-                    <th>ISIN / Ticker</th>
-                    <th>Kind</th>
-                    <th>Ignored at</th>
-                    <th>Action</th>
+                    <th>Ignored</th>
+                    <th>
+                      <span className="sr-only">Action</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
-                  {!summary?.ignored_instruments?.length ? (
-                    <tr>
-                      <td colSpan={5} className="text-center py-4 text-ink-muted">
-                        No ignored instruments. Removing a holding from Holdings lets you ignore it
-                        on future imports.
-                      </td>
-                    </tr>
-                  ) : (
-                    summary.ignored_instruments.map((inst) => (
+                  {summary.ignored_instruments.map((inst) => (
                       <tr key={inst.instrument_id}>
-                        <td className="font-semibold">{inst.name}</td>
-                        <td className="font-mono-code text-sm">
-                          {inst.isin || inst.ticker || inst.amfi_code || "—"}
+                        <td>
+                          <div className="text-md font-semibold">{inst.name}</div>
+                          <div className="text-sm text-ink-muted">
+                            {instrumentKindLabel(inst.kind)} ·{" "}
+                            <span className="font-mono-code">
+                              {inst.isin || inst.ticker || inst.amfi_code || "—"}
+                            </span>
+                          </div>
                         </td>
-                        <td>{instrumentKindLabel(inst.kind)}</td>
-                        <td className="font-mono-figure text-sm">
-                          {inst.ignored_at ? formatIstDate(inst.ignored_at) : "—"}
+                        <td className="text-sm">
+                          <span className="st-short text-ink-muted">Ignored: </span>
+                          {inst.ignored_at ? formatDayMonth(formatIstDate(inst.ignored_at)) : "—"}
                         </td>
                         <td>
                           <Button
@@ -579,11 +464,10 @@ export const SettingsSystemTab: React.FC<{
                           </Button>
                         </td>
                       </tr>
-                    ))
-                  )}
+                    ))}
                 </tbody>
-              </table>
-            </div>
+              </PlainTable>
+            )}
           </Card>
         </div>
   );
